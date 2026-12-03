@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% load charging_extras %}
+{% block title %}Dashboard · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-subtitle">Recorded battery states, Indian rupee spend, estimated cycles, and AC/DC reminders.</p>
+  </div>
+  {% if has_cars %}
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'charging:log_session' %}">+ Log charge</a>
+      <a class="btn" href="{% url 'garage:list' %}">Manage garage</a>
+    </div>
+  {% endif %}
+</div>
+
+{# Ultra-small (~200x200) glance view focused on battery % and next recommended charge type #}
+<section class="glance-view" aria-label="Compact glance summary">
+  {% if has_cars %}
+    {% for item in car_summaries %}
+      <article class="glance-card">
+        <div class="glance-name">{{ item.car.name }}</div>
+        <div class="glance-soc">
+          {% if item.latest_end_percent is not None %}
+            {{ item.latest_end_percent }}%
+          {% else %}
+            —
+          {% endif %}
+        </div>
+        <div class="glance-rec">
+          {% if item.dc_streak.show_reminder %}
+            Use AC next ({{ item.dc_streak.badge_text }})
+          {% else %}
+            AC/DC OK ({{ item.dc_streak.badge_text }})
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  {% else %}
+    <article class="glance-card">
+      <div class="glance-name">EV Log</div>
+      <div class="glance-rec">No cars yet</div>
+      <a class="btn btn-primary btn-sm" href="{% url 'garage:catalogue' %}">Add car</a>
+    </article>
+  {% endif %}
+</section>
+
+<div class="dashboard-full">
+  {% if not has_cars %}
+    <section class="card prose-limit">
+      <h2>Welcome to EV Charge Log</h2>
+      <p>
+        Your garage has no vehicles yet. Add your first EV from the Indian EV catalogue or enter a custom battery capacity to start tracking sessions, spend, and cycles.
+      </p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{% url 'garage:catalogue' %}">Add your first car</a>
+        <a class="btn" href="{% url 'garage:add_custom' %}">Add custom car</a>
+      </div>
+    </section>
+  {% else %}
+    <div class="card-stack">
+      {% for item in car_summaries %}
+        <article class="card card-stack" id="car-{{ item.car.pk }}">
+          <div class="page-header" style="margin-bottom: 0;">
+            <div>
+              <h2 style="margin: 0; font-size: 1.3rem;">
+                <a href="{% url 'garage:car_detail' item.car.pk %}">{{ item.car.name }}</a>
+              </h2>
+              <p class="field-help" style="margin: 0.15rem 0 0;">
+                Usable capacity: {{ item.car.usable_capacity_kwh }} kWh
+                {% if item.latest_cycle_import %}
+                  · Manufacturer-reported cycles: <strong>{{ item.latest_cycle_import.cycle_count }}</strong>
+                {% endif %}
+              </p>
+            </div>
+            <div class="btn-row">
+              {% if item.dc_streak.show_reminder %}
+                <span class="badge badge-warn">{{ item.dc_streak.badge_text }}</span>
+              {% else %}
+                <span class="badge">{{ item.dc_streak.badge_text }}</span>
+              {% endif %}
+              <a class="btn btn-primary btn-sm" href="{% url 'charging:log_session' %}?car={{ item.car.pk }}">+ Log charge</a>
+              <a class="btn btn-sm" href="{% url 'garage:car_detail' item.car.pk %}">Car detail</a>
+            </div>
+          </div>
+
+          {% if item.dc_streak.show_reminder %}
+            <div class="alert alert-warning" role="status" style="margin-bottom: 0;">
+              <div>
+                <strong>{{ item.dc_streak.reminder_text }}</strong> · {{ item.dc_streak.badge_text }}.
+                <span class="field-help">Reminder only, not a charging restriction or battery-health diagnosis.</span>
+              </div>
+            </div>
+          {% endif %}
+
+          <div class="grid-4">
+            <div class="kpi-tile">
+              <span class="kpi-label">Latest recorded SOC</span>
+              <span class="kpi-value">
+                {% if item.latest_end_percent is not None %}
+                  {{ item.latest_end_percent }}%
+                {% else %}
+                  —
+                {% endif %}
+              </span>
+              <span class="kpi-sub">Recorded value, not live telemetry</span>
+            </div>
+
+            <div class="kpi-tile">
+              <span class="kpi-label">Logged energy ({{ item.session_count }} session{{ item.session_count|pluralize }})</span>
+              <span class="kpi-value">{{ item.total_kwh|floatformat:3 }} kWh</span>
+              <span class="kpi-sub">
+                AC {{ item.ac.kwh|floatformat:1 }} · DC {{ item.dc.kwh|floatformat:1 }} kWh
+              </span>
+            </div>
+
+            <div class="kpi-tile">
+              <span class="kpi-label">Total spend</span>
+              <span class="kpi-value">{{ item.total_spend|inr }}</span>
+              <span class="kpi-sub">
+                {% if item.weighted_avg_rate is not None %}
+                  Weighted avg {{ item.weighted_avg_rate|inr }}/kWh
+                {% else %}
+                  Weighted avg —
+                {% endif %}
+              </span>
+            </div>
+
+            <div class="kpi-tile">
+              <span class="kpi-label">Estimated equivalent full cycles</span>
+              <span class="kpi-value">{{ item.estimated_cycles|floatformat:2 }}</span>
+              <span class="kpi-sub">Based on logged kWh ÷ {{ item.car.usable_capacity_kwh }} kWh</span>
+            </div>
+          </div>
+
+          {% include "charging/_charts.html" with summary=item %}
+
+          <div>
+            <div class="page-header" style="margin-bottom: 0.45rem;">
+              <h3 style="margin: 0; font-size: 0.98rem;">Recent sessions</h3>
+              <a class="btn btn-sm" href="{% url 'charging:sessions' %}?car={{ item.car.pk }}">All sessions</a>
+            </div>
+            {% if item.recent_sessions %}
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date &amp; time (IST)</th>
+                      <th>Type</th>
+                      <th class="num-col">SOC</th>
+                      <th class="num-col">kWh added</th>
+                      <th class="num-col">Rate</th>
+                      <th class="num-col">Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for s in item.recent_sessions %}
+                      <tr>
+                        <td>{{ s.charged_at|ist_datetime:"%d %b %Y, %I:%M %p" }}</td>
+                        <td>
+                          <span class="badge {% if s.charger_type == 'DC' %}badge-dc{% else %}badge-ac{% endif %}">
+                            {% if s.charger_type == "DC" %}⚡⚡ DC{% else %}⚡ AC{% endif %}
+                          </span>
+                        </td>
+                        <td class="num-col">{{ s.start_percent }}% → {{ s.end_percent }}%</td>
+                        <td class="num-col">{{ s.kwh_added }}</td>
+                        <td class="num-col">{{ s.applied_rate_inr|inr }}</td>
+                        <td class="num-col">{{ s.cost_inr|inr }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p class="field-help" style="margin: 0;">No charges logged for {{ item.car.name }} yet.</p>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

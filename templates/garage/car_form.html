@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}
+  {% if mode == "edit" %}Edit {{ car.name }}{% elif mode == "copy" %}Copy {{ catalogue_car }}{% else %}Add custom car{% endif %} · EV Charge Log
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      {% if mode == "edit" %}
+        Edit {{ car.name }}
+      {% elif mode == "copy" %}
+        Add {{ catalogue_car }} to Garage
+      {% else %}
+        Add custom car
+      {% endif %}
+    </h1>
+    <p class="page-subtitle">Car names must be unique within your garage.</p>
+  </div>
+  <a class="btn" href="{% url 'garage:list' %}">Back to Garage</a>
+</div>
+
+<section class="card prose-limit">
+  {% if catalogue_car and catalogue_car.capacity_basis != "usable" %}
+    <div class="alert alert-warning" role="note">
+      <div>
+        <strong>Gross capacity notice:</strong> This catalogue entry lists a <strong>gross</strong> battery figure
+        ({{ catalogue_car.battery_capacity_kwh|default:"unknown" }} kWh), not a confirmed usable capacity.
+        Override <em>Usable battery capacity (kWh)</em> below if you know your car's usable pack size.
+      </div>
+    </div>
+  {% endif %}
+
+  <form method="post" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="field-errors" role="alert">
+        {% for error in form.non_field_errors %}<li>! {{ error }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+
+    {% for field in form %}
+      <div class="field-group">
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in field.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endfor %}
+
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">
+        {% if mode == "edit" %}Save changes{% else %}Save car to garage{% endif %}
+      </button>
+      <a class="btn" href="{% url 'garage:list' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

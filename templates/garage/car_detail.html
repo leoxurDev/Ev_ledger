@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% load charging_extras %}
+{% block title %}{{ car.name }} · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ car.name }}</h1>
+    <p class="page-subtitle">
+      Usable capacity: <strong>{{ car.usable_capacity_kwh }} kWh</strong>
+      {% if car.max_ac_kw %} · Max AC {{ car.max_ac_kw }} kW{% endif %}
+      {% if car.max_dc_kw %} · Max DC {{ car.max_dc_kw }} kW{% endif %}
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn-primary" href="{% url 'charging:log_session' %}?car={{ car.pk }}">+ Log charge</a>
+    <a class="btn" href="{% url 'charging:export_csv' %}?car={{ car.pk }}">Export CSV</a>
+    <a class="btn" href="{% url 'garage:car_edit' car.pk %}">Edit</a>
+    <a class="btn btn-danger" href="{% url 'garage:car_delete' car.pk %}">Delete</a>
+  </div>
+</div>
+
+<div class="card-stack">
+  {% if summary.dc_streak.show_reminder %}
+    <div class="alert alert-warning" role="status">
+      <div>
+        <strong>{{ summary.dc_streak.reminder_text }}</strong>
+        <span class="badge badge-warn" style="margin-left: 0.45rem;">{{ summary.dc_streak.badge_text }}</span>
+        <p class="field-help" style="margin: 0.25rem 0 0;">
+          Reminder only — not a charging restriction or battery-health diagnosis.
+        </p>
+      </div>
+    </div>
+  {% endif %}
+
+  <section class="card">
+    <div class="grid-4">
+      <div class="kpi-tile">
+        <span class="kpi-label">Latest recorded SOC</span>
+        <span class="kpi-value">
+          {% if summary.latest_end_percent is not None %}
+            {{ summary.latest_end_percent }}%
+          {% else %}
+            —
+          {% endif %}
+        </span>
+        <span class="kpi-sub">Recorded value, not live telemetry</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="kpi-label">Sessions &amp; energy</span>
+        <span class="kpi-value">{{ summary.total_kwh|floatformat:3 }} kWh</span>
+        <span class="kpi-sub">{{ summary.session_count }} session{{ summary.session_count|pluralize }}</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="kpi-label">Total spend &amp; avg rate</span>
+        <span class="kpi-value">{{ summary.total_spend|inr }}</span>
+        <span class="kpi-sub">
+          {% if summary.weighted_avg_rate is not None %}
+            Avg {{ summary.weighted_avg_rate|inr }}/kWh
+          {% else %}
+            No energy logged
+          {% endif %}
+        </span>
+      </div>
+      <div class="kpi-tile">
+        <span class="kpi-label">Estimated cycles from logged sessions</span>
+        <span class="kpi-value">{{ summary.estimated_cycles|floatformat:2 }}</span>
+        <span class="kpi-sub">total logged kWh ÷ {{ car.usable_capacity_kwh }} kWh</span>
+      </div>
+    </div>
+  </section>
+
+  {% include "charging/_charts.html" with summary=summary %}
+
+  <div class="grid-2">
+    <section class="card" id="cycle-import">
+      <h2>Manufacturer-reported cycles</h2>
+      <p class="field-help">
+        Manual CSV import, not live manufacturer account sync. Importing never creates sessions, changes spending, or overwrites your calculated session-based cycle estimate ({{ summary.estimated_cycles|floatformat:2 }}).
+      </p>
+
+      <div class="kpi-tile" style="margin: 0.75rem 0;">
+        <span class="kpi-label">Manufacturer-reported cycles</span>
+        {% if latest_cycle_import %}
+          <span class="kpi-value">{{ latest_cycle_import.cycle_count }}</span>
+          <span class="kpi-sub">
+            Imported {{ latest_cycle_import.imported_at|ist_datetime }} (column: <code>{{ latest_cycle_import.column_name }}</code>)
+          </span>
+        {% else %}
+          <span class="kpi-value">—</span>
+          <span class="kpi-sub">No manufacturer cycle reading imported yet.</span>
+        {% endif %}
+      </div>
+
+      <h3>Import a cycle reading</h3>
+      <form method="post" enctype="multipart/form-data" class="form-grid" novalidate style="margin-top: 0.5rem;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="import_cycle">
+
+        {% if cycle_form.non_field_errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in cycle_form.non_field_errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+
+        {% for field in cycle_form %}
+          <div class="field-group">
+            <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}
+              <span class="field-help">{{ field.help_text }}</span>
+            {% endif %}
+            {% if field.errors %}
+              <ul class="field-errors" role="alert">
+                {% for error in field.errors %}<li>! {{ error }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        {% endfor %}
+
+        <div class="btn-row">
+          <button class="btn btn-primary" type="submit">Import cycle reading</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="page-header" style="margin-bottom: 0.65rem;">
+        <div>
+          <h2 style="margin: 0;">Recent charges</h2>
+          <p class="field-help" style="margin: 0.15rem 0 0;">Latest 5 sessions for {{ car.name }} (IST)</p>
+        </div>
+        <a class="btn btn-sm" href="{% url 'charging:sessions' %}?car={{ car.pk }}">View all</a>
+      </div>
+
+      {% if summary.recent_sessions %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (IST)</th>
+                <th>Type</th>
+                <th class="num-col">SOC</th>
+                <th class="num-col">kWh</th>
+                <th class="num-col">Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in summary.recent_sessions %}
+                <tr>
+                  <td>{{ s.charged_at|ist_datetime:"%d %b, %H:%M" }}</td>
+                  <td>
+                    <span class="badge {% if s.charger_type == 'DC' %}badge-dc{% else %}badge-ac{% endif %}">
+                      {% if s.charger_type == "DC" %}⚡⚡ DC{% else %}⚡ AC{% endif %}
+                    </span>
+                  </td>
+                  <td class="num-col">{{ s.start_percent }}% → {{ s.end_percent }}%</td>
+                  <td class="num-col">{{ s.kwh_added }}</td>
+                  <td class="num-col">{{ s.cost_inr|inr }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="field-help">No charging sessions logged for this car yet.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

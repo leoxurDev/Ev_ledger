@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load charging_extras %}
+{% block title %}Sessions · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Charging sessions</h1>
+    <p class="page-subtitle">Newest-first log in IST (20 entries per page).</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn-primary" href="{% url 'charging:log_session' %}">+ Log charge</a>
+    <a class="btn" href="{% url 'charging:export_csv' %}{% if selected_car %}?car={{ selected_car.pk }}{% endif %}">Export CSV</a>
+  </div>
+</div>
+
+<section class="card" style="margin-bottom: 1rem;">
+  <form method="get" class="btn-row" style="align-items: end;">
+    <div class="field-group" style="min-width: 220px; flex: 1; max-width: 340px;">
+      <label class="field-label" for="filter-car">Filter by car</label>
+      <select id="filter-car" name="car">
+        <option value="">All cars</option>
+        {% for car in cars %}
+          <option value="{{ car.pk }}" {% if selected_car and selected_car.pk == car.pk %}selected{% endif %}>{{ car.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Apply</button>
+    {% if selected_car %}
+      <a class="btn" href="{% url 'charging:sessions' %}">Clear filter</a>
+    {% endif %}
+  </form>
+</section>
+
+<section class="card">
+  {% if page_obj.object_list %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date &amp; time (IST)</th>
+            <th>Car</th>
+            <th>Type</th>
+            <th class="num-col">SOC</th>
+            <th class="num-col">kWh added</th>
+            <th class="num-col">Rate</th>
+            <th class="num-col">Cost</th>
+            <th>Tariff / Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in page_obj %}
+            <tr>
+              <td>{{ s.charged_at|ist_datetime:"%d %b %Y, %I:%M %p" }}</td>
+              <td><a href="{% url 'garage:car_detail' s.car.pk %}">{{ s.car.name }}</a></td>
+              <td>
+                <span class="badge {% if s.charger_type == 'DC' %}badge-dc{% else %}badge-ac{% endif %}">
+                  {% if s.charger_type == "DC" %}⚡⚡ DC{% else %}⚡ AC{% endif %}
+                </span>
+              </td>
+              <td class="num-col">{{ s.start_percent }}% → {{ s.end_percent }}%</td>
+              <td class="num-col">{{ s.kwh_added }}</td>
+              <td class="num-col">{{ s.applied_rate_inr|inr }}</td>
+              <td class="num-col"><strong>{{ s.cost_inr|inr }}</strong></td>
+              <td>
+                <span>{{ s.tariff_name_snapshot|default:"Manual rate" }}</span>
+                {% if s.odometer_km is not None %}
+                  <br><span class="field-help">{{ s.odometer_km }} km</span>
+                {% endif %}
+                {% if s.notes %}
+                  <br><span class="field-help">{{ s.notes }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="btn-row">
+                  <a class="btn btn-sm" href="{% url 'charging:session_edit' s.pk %}">Edit</a>
+                  <a class="btn btn-sm btn-danger" href="{% url 'charging:session_delete' s.pk %}">Delete</a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <nav class="btn-row" aria-label="Pagination" style="margin-top: 1rem; justify-content: space-between;">
+        <span class="field-help">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} total)</span>
+        <div class="btn-row">
+          {% if page_obj.has_previous %}
+            <a class="btn btn-sm" href="?page={{ page_obj.previous_page_number }}{% if selected_car_id %}&amp;car={{ selected_car_id }}{% endif %}">Previous</a>
+          {% endif %}
+          {% if page_obj.has_next %}
+            <a class="btn btn-sm" href="?page={{ page_obj.next_page_number }}{% if selected_car_id %}&amp;car={{ selected_car_id }}{% endif %}">Next</a>
+          {% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="field-help" style="margin: 0;">No charging sessions match this filter yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

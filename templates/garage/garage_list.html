@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Garage · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Garage</h1>
+    <p class="page-subtitle">Manage your electric vehicles and usable battery capacities.</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn-primary" href="{% url 'garage:catalogue' %}">Browse Indian EV catalogue</a>
+    <a class="btn" href="{% url 'garage:add_custom' %}">Add custom car</a>
+  </div>
+</div>
+
+{% if cars %}
+  <div class="grid-2">
+    {% for car in cars %}
+      <article class="card">
+        <div class="page-header" style="margin-bottom: 0.65rem;">
+          <div>
+            <h2 style="margin: 0; font-size: 1.2rem;">
+              <a href="{% url 'garage:car_detail' car.pk %}">{{ car.name }}</a>
+            </h2>
+            <p class="field-help" style="margin: 0.2rem 0 0;">
+              {% if car.catalogue_car %}
+                {{ car.catalogue_car }}
+                {% if car.capacity_overridden %} · Capacity overridden{% endif %}
+              {% else %}
+                Custom car
+              {% endif %}
+            </p>
+          </div>
+          <span class="badge">{{ car.session_count }} session{{ car.session_count|pluralize }}</span>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 0.85rem;">
+          <div class="kpi-tile">
+            <span class="kpi-label">Usable capacity</span>
+            <span class="kpi-value">{{ car.usable_capacity_kwh }} kWh</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Max AC</span>
+            <span class="kpi-value">{% if car.max_ac_kw %}{{ car.max_ac_kw }} kW{% else %}Unknown{% endif %}</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Max DC</span>
+            <span class="kpi-value">{% if car.max_dc_kw %}{{ car.max_dc_kw }} kW{% else %}Unknown{% endif %}</span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <a class="btn btn-primary btn-sm" href="{% url 'charging:log_session' %}?car={{ car.pk }}">+ Log charge</a>
+          <a class="btn btn-sm" href="{% url 'garage:car_detail' car.pk %}">Details &amp; cycles</a>
+          <a class="btn btn-sm" href="{% url 'garage:car_edit' car.pk %}">Edit</a>
+          <a class="btn btn-sm btn-danger" href="{% url 'garage:car_delete' car.pk %}">Delete</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <section class="card prose-limit">
+    <h2>Your garage is empty</h2>
+    <p>Add an EV from the Indian EV catalogue (overriding usable battery kWh if needed) or enter a custom car.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{% url 'garage:catalogue' %}">Search Indian EV catalogue</a>
+      <a class="btn" href="{% url 'garage:add_custom' %}">Add custom car</a>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

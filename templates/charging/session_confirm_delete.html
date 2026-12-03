@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load charging_extras %}
+{% block title %}Delete session · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Delete charging session?</h1>
+    <p class="page-subtitle">This removes the session from totals, cycle estimates, and DC streak calculations.</p>
+  </div>
+  <a class="btn" href="{% url 'charging:sessions' %}">Back to Sessions</a>
+</div>
+
+<section class="card prose-limit">
+  <p>
+    <strong>{{ session.car.name }}</strong> ·
+    <span class="badge {% if session.charger_type == 'DC' %}badge-dc{% else %}badge-ac{% endif %}">{{ session.charger_type }}</span> ·
+    {{ session.charged_at|ist_datetime }}
+  </p>
+  <p>
+    {{ session.start_percent }}% → {{ session.end_percent }}% ({{ session.kwh_added }} kWh · {{ session.cost_inr|inr }})
+  </p>
+
+  <form method="post" class="btn-row">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Yes, delete session</button>
+    <a class="btn" href="{% url 'charging:sessions' %}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

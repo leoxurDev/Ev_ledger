@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ car.name }} · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Delete {{ car.name }}?</h1>
+    <p class="page-subtitle">This action permanently removes the car and its recorded history.</p>
+  </div>
+  <a class="btn" href="{% url 'garage:car_detail' car.pk %}">Back to car</a>
+</div>
+
+<section class="card prose-limit">
+  <div class="alert alert-error" role="alert">
+    <div>
+      <strong>Warning:</strong> Deleting <strong>{{ car.name }}</strong> will also permanently remove
+      <strong>{{ session_count }} charging session{{ session_count|pluralize }}</strong>
+      {% if import_count %}
+        and <strong>{{ import_count }} cycle import{{ import_count|pluralize }}</strong>
+      {% endif %}
+      recorded for this car.
+    </div>
+  </div>
+
+  <form method="post" class="btn-row">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Yes, delete car and its sessions</button>
+    <a class="btn" href="{% url 'garage:car_detail' car.pk %}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

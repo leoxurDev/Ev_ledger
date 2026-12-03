@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Edit tariff · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Edit tariff: {{ tariff.name }}</h1>
+    <p class="page-subtitle">Changes apply to future sessions only; historical session rates remain snapshotted.</p>
+  </div>
+  <a class="btn" href="{% url 'accounts:settings' %}#tariffs">Back to Settings</a>
+</div>
+
+<section class="card prose-limit">
+  <form method="post" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="field-errors" role="alert">
+        {% for error in form.non_field_errors %}<li>! {{ error }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+
+    {% for field in form %}
+      <div class="field-group">
+        {% if field.name == "is_default" %}
+          <label class="segmented-option" for="{{ field.id_for_label }}">
+            {{ field }}
+            <span>{{ field.label }}</span>
+          </label>
+        {% else %}
+          <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        {% endif %}
+        {% if field.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in field.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endfor %}
+
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">Save tariff</button>
+      <a class="btn" href="{% url 'accounts:settings' %}#tariffs">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

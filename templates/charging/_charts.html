@@ -1,0 +1,129 @@
+{% load charging_extras %}
+<div class="grid-3">
+  <div class="chart-card">
+    <h3 class="chart-title">Monthly spend (last 6 IST months)</h3>
+    <svg
+      class="chart-svg"
+      viewBox="0 0 {{ summary.monthly_chart.width }} {{ summary.monthly_chart.height }}"
+      role="img"
+      aria-label="Six-month spend chart for {{ summary.car.name }}"
+    >
+      <title>Six-month spend for {{ summary.car.name }}</title>
+      <desc>
+        {% for pt in summary.monthly_points %}{{ pt.full_label }}: {{ pt.spend|inr }}{% if not forloop.last %}; {% endif %}{% endfor %}
+      </desc>
+      <line
+        x1="8"
+        y1="{{ summary.monthly_chart.baseline_y }}"
+        x2="352"
+        y2="{{ summary.monthly_chart.baseline_y }}"
+        stroke="currentColor"
+        stroke-opacity="0.2"
+      />
+      {% for bar in summary.monthly_chart.bars %}
+        <rect
+          x="{{ bar.x }}"
+          y="{{ bar.y }}"
+          width="{{ bar.width }}"
+          height="{{ bar.height }}"
+          rx="3"
+          class="{% if bar.is_zero %}chart-bar-zero{% else %}chart-bar-primary{% endif %}"
+        >
+          <title>{{ bar.full_label }}: {{ bar.spend_formatted }}</title>
+        </rect>
+        {% if not bar.is_zero %}
+          <text
+            x="{{ bar.cx }}"
+            y="{{ bar.value_y }}"
+            text-anchor="middle"
+            class="chart-val-text"
+          >{{ bar.spend_formatted }}</text>
+        {% endif %}
+        <text
+          x="{{ bar.cx }}"
+          y="{{ summary.monthly_chart.baseline_y|add:15 }}"
+          text-anchor="middle"
+          class="chart-axis-text"
+        >{{ bar.label }}</text>
+      {% endfor %}
+    </svg>
+    <p class="sr-only">
+      Monthly spend:
+      {% for pt in summary.monthly_points %}{{ pt.full_label }} {{ pt.spend|inr }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+    </p>
+  </div>
+
+  <div class="chart-card">
+    <h3 class="chart-title">AC vs DC session count</h3>
+    <svg
+      class="chart-svg"
+      viewBox="0 0 {{ summary.count_chart.width }} {{ summary.count_chart.height }}"
+      role="img"
+      aria-label="AC versus DC session count for {{ summary.car.name }}: AC {{ summary.ac.count }}, DC {{ summary.dc.count }}"
+    >
+      <title>AC vs DC session counts for {{ summary.car.name }}</title>
+      <text x="4" y="24" class="chart-axis-text">AC</text>
+      <rect x="{{ summary.count_chart.track_x }}" y="13" width="{{ summary.count_chart.track_w }}" height="14" rx="4" fill="currentColor" fill-opacity="0.08" />
+      <rect x="{{ summary.count_chart.track_x }}" y="13" width="{{ summary.count_chart.ac_w }}" height="14" rx="4" class="chart-bar-ac" />
+      <text x="266" y="24" class="chart-val-text">{{ summary.ac.count }} ({{ summary.count_chart.ac_pct }}%)</text>
+
+      <text x="4" y="56" class="chart-axis-text">DC</text>
+      <rect x="{{ summary.count_chart.track_x }}" y="45" width="{{ summary.count_chart.track_w }}" height="14" rx="4" fill="currentColor" fill-opacity="0.08" />
+      <rect x="{{ summary.count_chart.track_x }}" y="45" width="{{ summary.count_chart.dc_w }}" height="14" rx="4" class="chart-bar-dc" />
+      <text x="266" y="56" class="chart-val-text">{{ summary.dc.count }} ({{ summary.count_chart.dc_pct }}%)</text>
+    </svg>
+    <p class="field-help" style="margin: 0.35rem 0 0;">
+      AC: {{ summary.ac.count }} ({{ summary.ac.spend|inr }}) · DC: {{ summary.dc.count }} ({{ summary.dc.spend|inr }})
+    </p>
+  </div>
+
+  <div class="chart-card">
+    <h3 class="chart-title">AC vs DC energy split (kWh)</h3>
+    <svg
+      class="chart-svg"
+      viewBox="0 0 {{ summary.energy_chart.width }} {{ summary.energy_chart.height }}"
+      role="img"
+      aria-label="AC versus DC energy split for {{ summary.car.name }}: AC {{ summary.ac.kwh }} kWh, DC {{ summary.dc.kwh }} kWh"
+    >
+      <title>AC vs DC energy split for {{ summary.car.name }}</title>
+      <text x="4" y="24" class="chart-axis-text">AC</text>
+      <rect x="{{ summary.energy_chart.track_x }}" y="13" width="{{ summary.energy_chart.track_w }}" height="14" rx="4" fill="currentColor" fill-opacity="0.08" />
+      <rect x="{{ summary.energy_chart.track_x }}" y="13" width="{{ summary.energy_chart.ac_w }}" height="14" rx="4" class="chart-bar-ac" />
+      <text x="266" y="24" class="chart-val-text">{{ summary.ac.kwh|floatformat:1 }} kWh</text>
+
+      <text x="4" y="56" class="chart-axis-text">DC</text>
+      <rect x="{{ summary.energy_chart.track_x }}" y="45" width="{{ summary.energy_chart.track_w }}" height="14" rx="4" fill="currentColor" fill-opacity="0.08" />
+      <rect x="{{ summary.energy_chart.track_x }}" y="45" width="{{ summary.energy_chart.dc_w }}" height="14" rx="4" class="chart-bar-dc" />
+      <text x="266" y="56" class="chart-val-text">{{ summary.dc.kwh|floatformat:1 }} kWh</text>
+    </svg>
+    <p class="field-help" style="margin: 0.35rem 0 0;">
+      AC: {{ summary.energy_chart.ac_pct }}% ({{ summary.ac.kwh|floatformat:3 }} kWh) · DC: {{ summary.energy_chart.dc_pct }}% ({{ summary.dc.kwh|floatformat:3 }} kWh)
+    </p>
+  </div>
+</div>
+
+<div class="chart-card">
+  <h3 class="chart-title">Latest 5 battery-range bars (start % → end %)</h3>
+  {% if summary.battery_bars %}
+    <div class="soc-bar-list">
+      {% for bar in summary.battery_bars %}
+        <div class="soc-bar-row">
+          <span>
+            <span class="badge {% if bar.charger_type == 'DC' %}badge-dc{% else %}badge-ac{% endif %}">
+              {% if bar.charger_type == "DC" %}⚡⚡ DC{% else %}⚡ AC{% endif %}
+            </span>
+          </span>
+          <div class="soc-track" aria-label="{{ bar.charger_type }} charge from {{ bar.start_percent }}% to {{ bar.end_percent }}%">
+            <div
+              class="soc-fill {% if bar.charger_type == 'DC' %}is-dc{% endif %}"
+              style="left: {{ bar.start_percent }}%; width: {{ bar.width_percent }}%;"
+            ></div>
+          </div>
+          <span class="num-col">{{ bar.start_percent }}% → {{ bar.end_percent }}%</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="field-help" style="margin: 0;">No charges logged yet for this car.</p>
+  {% endif %}
+</div>

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load charging_extras %}
+{% block title %}Delete tariff · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Delete tariff: {{ tariff.name }}?</h1>
+    <p class="page-subtitle">Existing charging sessions keep their snapshotted rate and cost.</p>
+  </div>
+  <a class="btn" href="{% url 'accounts:settings' %}#tariffs">Back to Settings</a>
+</div>
+
+<section class="card prose-limit">
+  <p>
+    Rate: <strong>{{ tariff.rate_per_kwh_inr|inr }}/kWh</strong>.
+    Currently linked to <strong>{{ linked_count }}</strong> historical session{{ linked_count|pluralize }} (all historical costs remain intact).
+  </p>
+  <form method="post" class="btn-row">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Yes, delete tariff</button>
+    <a class="btn" href="{% url 'accounts:settings' %}#tariffs">Cancel</a>
+  </form>
+</section>
+{% endblock %}

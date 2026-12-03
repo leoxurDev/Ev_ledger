@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == "edit" %}Edit session{% else %}Log charging session{% endif %} · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if mode == "edit" %}Edit charging session{% else %}Log charging session{% endif %}</h1>
+    <p class="page-subtitle">
+      Energy means energy added to the battery, not an estimate of electricity lost at the charger.
+    </p>
+  </div>
+  <a class="btn" href="{% url 'charging:sessions' %}">Back to Sessions</a>
+</div>
+
+<section class="card prose-limit">
+  <form id="session-form" method="post" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="field-errors" role="alert">
+        {% for error in form.non_field_errors %}<li>! {{ error }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+
+    <div class="grid-2">
+      <div class="field-group">
+        <label class="field-label" for="{{ form.car.id_for_label }}">{{ form.car.label }}</label>
+        {{ form.car }}
+        {% if form.car.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.car.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="{{ form.charged_at.id_for_label }}">{{ form.charged_at.label }}</label>
+        {{ form.charged_at }}
+        {% if form.charged_at.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.charged_at.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <fieldset class="field-group" style="border: 0; padding: 0; margin: 0;">
+        <legend class="field-label">{{ form.charger_type.label }}</legend>
+        <div class="segmented-group">
+          {% for radio in form.charger_type %}
+            <label class="segmented-option" for="{{ radio.id_for_label }}">
+              {{ radio.tag }}
+              <span>
+                {% if radio.data.value == "DC" %}⚡⚡ DC{% else %}⚡ AC{% endif %}
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+        {% if form.charger_type.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.charger_type.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </fieldset>
+
+      <fieldset class="field-group" style="border: 0; padding: 0; margin: 0;">
+        <legend class="field-label">{{ form.input_mode.label }}</legend>
+        <div class="segmented-group">
+          {% for radio in form.input_mode %}
+            <label class="segmented-option" for="{{ radio.id_for_label }}">
+              {{ radio.tag }}
+              <span>{{ radio.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        {% if form.input_mode.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.input_mode.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </fieldset>
+    </div>
+
+    <div class="grid-2">
+      <div class="field-group" id="group-start-percent">
+        <label class="field-label" for="{{ form.start_percent.id_for_label }}">{{ form.start_percent.label }}</label>
+        {{ form.start_percent }}
+        <span id="start-percent-hint" class="field-help">Required in percent mode (0.0 to 99.9%).</span>
+        {% if form.start_percent.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.start_percent.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="field-group" id="group-end-percent">
+        <label class="field-label" for="{{ form.end_percent.id_for_label }}">{{ form.end_percent.label }}</label>
+        {{ form.end_percent }}
+        <span class="field-help">Must be greater than start % and at most 100.0%.</span>
+        {% if form.end_percent.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.end_percent.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="field-group is-hidden" id="group-kwh-added">
+        <label class="field-label" for="{{ form.kwh_added.id_for_label }}">{{ form.kwh_added.label }}</label>
+        {{ form.kwh_added }}
+        <span class="field-help">Must be positive and no greater than the car's usable capacity.</span>
+        {% if form.kwh_added.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.kwh_added.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field-group">
+        <label class="field-label" for="{{ form.tariff.id_for_label }}">{{ form.tariff.label }}</label>
+        {{ form.tariff }}
+        {% if form.tariff.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.tariff.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="{{ form.manual_rate_inr.id_for_label }}">{{ form.manual_rate_inr.label }}</label>
+        {{ form.manual_rate_inr }}
+        <span class="field-help">Snapshot on save; editing or deleting tariffs later never alters past session costs.</span>
+        {% if form.manual_rate_inr.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.manual_rate_inr.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field-group">
+        <label class="field-label" for="{{ form.odometer_km.id_for_label }}">{{ form.odometer_km.label }}</label>
+        {{ form.odometer_km }}
+        {% if form.odometer_km.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.odometer_km.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+        {{ form.notes }}
+        {% if form.notes.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in form.notes.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">
+        {% if mode == "edit" %}Update session{% else %}Save charging session{% endif %}
+      </button>
+      <a class="btn" href="{% url 'charging:sessions' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

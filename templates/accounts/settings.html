@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% load static charging_extras %}
+{% block title %}Settings · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Settings</h1>
+    <p class="page-subtitle">Theme, layout mode, notifications, tariffs, security, and exports.</p>
+  </div>
+</div>
+
+<div class="card-stack">
+  <div class="grid-2">
+    <section class="card">
+      <h2>Display &amp; notifications</h2>
+      <form id="preferences-form" method="post" class="form-grid" style="margin-top: 0.75rem;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="preferences">
+
+        <div class="field-group">
+          <label class="field-label" for="{{ pref_form.theme.id_for_label }}">{{ pref_form.theme.label }}</label>
+          {{ pref_form.theme }}
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="{{ pref_form.display_mode.id_for_label }}">{{ pref_form.display_mode.label }}</label>
+          {{ pref_form.display_mode }}
+          <span class="field-help">Dashboard mode uses high-contrast surfaces and larger controls for short landscape screens.</span>
+        </div>
+
+        <div class="field-group">
+          <label class="segmented-option" for="{{ pref_form.push_enabled.id_for_label }}">
+            {{ pref_form.push_enabled }}
+            <span>{{ pref_form.push_enabled.label }}</span>
+          </label>
+          <span class="field-help">Sends a best-effort alert when a new session reaches 3 consecutive DC charges.</span>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" type="submit">Save preferences</button>
+        </div>
+      </form>
+
+      <hr style="border: 0; border-top: 1px solid var(--border); margin: 1.15rem 0;">
+
+      <div
+        id="push-controls"
+        data-vapid-key="{{ vapid_public_key }}"
+        data-subscribe-url="{% url 'notifications:subscribe' %}"
+        data-unsubscribe-url="{% url 'notifications:unsubscribe' %}"
+      >
+        <h3>This device</h3>
+        <p id="push-device-status" class="field-help">Checking browser push status…</p>
+        <div class="btn-row" style="margin-top: 0.5rem;">
+          <button id="push-enable-btn" class="btn btn-sm btn-primary" type="button">Enable notifications on this device</button>
+          <button id="push-disable-btn" class="btn btn-sm" type="button" hidden>Disable on this device</button>
+        </div>
+
+        {% if subscriptions %}
+          <ul style="list-style: none; padding: 0; margin: 0.85rem 0 0; display: grid; gap: 0.45rem;">
+            {% for sub in subscriptions %}
+              <li style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem;">
+                <span>{{ sub.device_label|default:"Browser" }} ({{ sub.endpoint_host }})</span>
+                <form method="post" action="{% url 'notifications:remove_subscription' sub.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-danger" type="submit">Remove</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Export &amp; account security</h2>
+
+      <div class="form-grid" style="margin-top: 0.75rem;">
+        <div>
+          <h3>CSV data export</h3>
+          <p class="field-help">Download sessions in IST with spreadsheet-safe text quoting.</p>
+          <form method="get" action="{% url 'charging:export_csv' %}" class="form-grid" style="margin-top: 0.5rem;">
+            <div class="field-group">
+              <label class="field-label" for="export-car-select">Scope</label>
+              <select id="export-car-select" name="car">
+                <option value="">All cars in garage</option>
+                {% for car in cars %}
+                  <option value="{{ car.pk }}">{{ car.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit">Download sessions CSV</button>
+            </div>
+          </form>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 0.35rem 0;">
+
+        <div>
+          <h3>Password</h3>
+          <p class="field-help">Update your password (minimum 10 characters). Password recovery is handled by staff via Django admin.</p>
+          <div class="btn-row" style="margin-top: 0.5rem;">
+            <a class="btn" href="{% url 'accounts:password_change' %}">Change password</a>
+          </div>
+        </div>
+
+        {% if user.is_staff %}
+          <hr style="border: 0; border-top: 1px solid var(--border); margin: 0.35rem 0;">
+          <div>
+            <h3>Staff database backup</h3>
+            <p class="field-help">Download a consistent point-in-time SQLite backup using SQLite's online backup API.</p>
+            <div class="btn-row" style="margin-top: 0.5rem;">
+              <a class="btn" href="{% url 'accounts:sqlite_backup' %}">Download SQLite backup</a>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="tariffs">
+    <div class="page-header" style="margin-bottom: 0.75rem;">
+      <div>
+        <h2>Tariff presets</h2>
+        <p class="page-subtitle">
+          Starter values (Home ₹8.00, Public AC ₹18.00, Public DC ₹24.00) are editable examples, not official utility or network prices.
+        </p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th class="num-col">Rate (₹/kWh)</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in tariffs %}
+            <tr>
+              <td>
+                <strong>{{ t.name }}</strong>
+                {% if t.is_example %}<span class="badge">Example</span>{% endif %}
+              </td>
+              <td class="num-col">{{ t.rate_per_kwh_inr|inr }}/kWh</td>
+              <td>
+                {% if t.is_default %}
+                  <span class="badge badge-ac">Default</span>
+                {% else %}
+                  <span class="field-help">Preset</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="btn-row">
+                  {% if not t.is_default %}
+                    <form method="post" action="{% url 'charging:tariff_set_default' t.pk %}">
+                      {% csrf_token %}
+                      <button class="btn btn-sm" type="submit">Set default</button>
+                    </form>
+                  {% endif %}
+                  <a class="btn btn-sm" href="{% url 'charging:tariff_edit' t.pk %}">Edit</a>
+                  <a class="btn btn-sm btn-danger" href="{% url 'charging:tariff_delete' t.pk %}">Delete</a>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4">No tariffs configured yet. Add one below.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top: 1.25rem;">Add tariff preset</h3>
+    <form method="post" class="grid-3" novalidate style="margin-top: 0.5rem; align-items: end;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_tariff">
+
+      <div class="field-group">
+        <label class="field-label" for="{{ tariff_form.name.id_for_label }}">{{ tariff_form.name.label }}</label>
+        {{ tariff_form.name }}
+        {% if tariff_form.name.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in tariff_form.name.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="{{ tariff_form.rate_per_kwh_inr.id_for_label }}">{{ tariff_form.rate_per_kwh_inr.label }}</label>
+        {{ tariff_form.rate_per_kwh_inr }}
+        {% if tariff_form.rate_per_kwh_inr.errors %}
+          <ul class="field-errors" role="alert">
+            {% for error in tariff_form.rate_per_kwh_inr.errors %}<li>! {{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="field-group">
+        <label class="segmented-option" for="{{ tariff_form.is_default.id_for_label }}">
+          {{ tariff_form.is_default }}
+          <span>{{ tariff_form.is_default.label }}</span>
+        </label>
+        <button class="btn btn-primary" type="submit">Add tariff</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block extra_js %}
+  <script src="{% static 'js/push.js' %}" defer></script>
+{% endblock %}

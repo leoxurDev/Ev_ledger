@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Offline · EV Charge Log{% endblock %}
+{% block content %}
+<section class="card prose-limit">
+  <h1>You are offline</h1>
+  <p>
+    A network connection is required to view your private charging records or save new sessions.
+  </p>
+  <p class="alert alert-info">
+    <strong>Offline charge entry is not supported.</strong> No charging session or tariff change has been saved locally while offline.
+  </p>
+  <div class="btn-row">
+    <a class="btn btn-primary" href="{% url 'charging:dashboard' %}">Retry connection</a>
+  </div>
+</section>
+{% endblock %}

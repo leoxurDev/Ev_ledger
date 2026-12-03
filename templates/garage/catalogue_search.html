@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Indian EV Catalogue · EV Charge Log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Indian EV Catalogue</h1>
+    <p class="page-subtitle">Search by brand, model, or variant, then copy into your garage and adjust usable kWh if needed.</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="{% url 'garage:add_custom' %}">Add custom car instead</a>
+    <a class="btn" href="{% url 'garage:list' %}">Back to Garage</a>
+  </div>
+</div>
+
+{% if has_starter_only %}
+  <div class="alert alert-warning" role="note">
+    <div>
+      <strong>Starter catalogue loaded ({{ total_catalogue_count }} entries).</strong>
+      The 63-entry reference <code>indian_evs.json</code> file was not supplied, so this starter list shows gross manufacturer pack figures and leaves unverified AC/DC/range fields as Unknown. Confirm your car's usable kWh when copying.
+    </div>
+  </div>
+{% endif %}
+
+<section class="card" style="margin-bottom: 1rem;">
+  <form method="get" class="grid-3" style="align-items: end;">
+    <div class="field-group">
+      <label class="field-label" for="catalogue-q">Search brand, model, or variant</label>
+      <input id="catalogue-q" type="search" name="q" value="{{ query }}" placeholder="e.g. Nexon, Tiago, Atto">
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="catalogue-brand">Filter by brand</label>
+      <select id="catalogue-brand" name="brand">
+        <option value="">All brands</option>
+        {% for b in brands %}
+          <option value="{{ b }}" {% if brand_filter|lower == b|lower %}selected{% endif %}>{{ b }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">Filter</button>
+      {% if query or brand_filter %}
+        <a class="btn" href="{% url 'garage:catalogue' %}">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+{% if entries %}
+  <div class="grid-2">
+    {% for entry in entries %}
+      <article class="card">
+        <div class="page-header" style="margin-bottom: 0.65rem;">
+          <div>
+            <h2 style="margin: 0; font-size: 1.15rem;">{{ entry.brand }} {{ entry.model }}</h2>
+            <p class="field-help" style="margin: 0.15rem 0 0;">
+              {{ entry.variant }}{% if entry.category %} · {{ entry.category }}{% endif %}
+            </p>
+          </div>
+          {% if entry.capacity_basis == "usable" %}
+            <span class="badge badge-ac">Usable basis</span>
+          {% else %}
+            <span class="badge badge-warn">Gross (usable unconfirmed)</span>
+          {% endif %}
+        </div>
+
+        <dl style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.75rem; margin: 0 0 0.85rem; font-size: 0.88rem;">
+          <div>
+            <dt class="field-help">Listed capacity</dt>
+            <dd style="margin: 0; font-weight: 600;">
+              {% if entry.battery_capacity_kwh %}
+                {{ entry.battery_capacity_kwh }} kWh ({{ entry.get_capacity_basis_display|lower }})
+              {% else %}
+                Unknown
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="field-help">Claimed range</dt>
+            <dd style="margin: 0; font-weight: 600;">
+              {% if entry.claimed_range_km %}
+                {{ entry.claimed_range_km }} km{% if entry.test_standard %} ({{ entry.test_standard }}){% endif %}
+              {% else %}
+                Unknown
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="field-help">Max AC / DC</dt>
+            <dd style="margin: 0; font-weight: 600;">
+              {% if entry.max_ac_kw %}{{ entry.max_ac_kw }} kW AC{% else %}AC unknown{% endif %}
+              ·
+              {% if entry.max_dc_kw %}{{ entry.max_dc_kw }} kW DC{% else %}DC unknown{% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="field-help">Verification</dt>
+            <dd style="margin: 0;">
+              {{ entry.verification_status|default:"Unspecified" }}{% if entry.verified_date %} ({{ entry.verified_date }}){% endif %}
+            </dd>
+          </div>
+        </dl>
+
+        {% if entry.notes %}
+          <p class="field-help prose-limit" style="margin: 0 0 0.75rem;">{{ entry.notes }}</p>
+        {% endif %}
+
+        <div class="btn-row">
+          <a class="btn btn-primary btn-sm" href="{% url 'garage:copy_catalogue' entry.pk %}">Copy to Garage</a>
+          {% if entry.source_url %}
+            <a class="btn btn-sm" href="{{ entry.source_url }}" target="_blank" rel="noopener noreferrer">Source</a>
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <section class="card prose-limit">
+    <h2>No catalogue entries matched</h2>
+    <p>Try clearing your filter or add a custom EV directly.</p>
+    <div class="btn-row">
+      <a class="btn" href="{% url 'garage:catalogue' %}">Reset search</a>
+      <a class="btn btn-primary" href="{% url 'garage:add_custom' %}">Add custom car</a>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
